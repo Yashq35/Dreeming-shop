@@ -1,13 +1,24 @@
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 
-import { getProductIdBySlug } from 'lib/bigcommerce';
+import { getProductBySlug } from 'lib/data/products';
 
 export async function middleware(request: NextRequest) {
-  const pageNode = await getProductIdBySlug(request.nextUrl.pathname);
-
-  if (pageNode?.__typename === 'Product') {
-    return NextResponse.rewrite(new URL(`/product/${pageNode.entityId}`, request.url));
+  const pathname = request.nextUrl.pathname;
+  
+  // Handle product routes - rewrite /product-slug to /product/[handle]
+  if (pathname.startsWith('/') && !pathname.startsWith('/api') && !pathname.startsWith('/_next')) {
+    const slug = pathname.slice(1); // Remove leading slash
+    
+    // Check if this is a product slug
+    try {
+      const product = await getProductBySlug(slug);
+      if (product) {
+        return NextResponse.rewrite(new URL(`/product/${product.slug}`, request.url));
+      }
+    } catch (error) {
+      // If product not found, continue with normal routing
+    }
   }
 }
 
