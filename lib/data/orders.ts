@@ -1,17 +1,44 @@
 import { prisma } from '@/lib/prisma';
-import { Order, OrderItem, Product, ProductImage, SellerProfile, Variant } from '@prisma/client';
+import { Order, OrderItem, OrderStatus, PaymentMethod } from '@prisma/client';
 
 export type OrderWithItems = Order & {
   items: (OrderItem & {
-    product: Product & {
-      images: ProductImage[];
-      variants: Variant[];
+    product: {
+      id: string;
+      title: string;
+      images: { url: string; altText?: string }[];
     };
-    variant?: Variant | null;
-    seller: SellerProfile;
+    variant?: {
+      id: string;
+      title: string;
+    } | null;
+    seller: {
+      id: string;
+      displayName: string;
+    };
   })[];
-  shippingAddress?: any;
-  pickupLocation?: any;
+  shippingAddress?: {
+    id: string;
+    fullName: string;
+    line1: string;
+    line2?: string;
+    city: string;
+    state?: string;
+    postalCode: string;
+    country: string;
+    phone?: string;
+  } | null;
+  pickupLocation?: {
+    id: string;
+    name: string;
+    addressLine1: string;
+    addressLine2?: string;
+    city: string;
+    state?: string;
+    postalCode: string;
+    country: string;
+    phone?: string;
+  } | null;
 };
 
 export async function createOrder(data: {
@@ -23,7 +50,7 @@ export async function createOrder(data: {
     unitPrice: number;
     sellerId: string;
   }[];
-  paymentMethod: 'COD' | 'PICKUP';
+  paymentMethod: PaymentMethod;
   shippingAddressId?: string;
   pickupLocationId?: string;
   total: number;
@@ -50,8 +77,7 @@ export async function createOrder(data: {
         include: {
           product: {
             include: {
-              images: { orderBy: { sortOrder: 'asc' } },
-              variants: true
+              images: { orderBy: { sortOrder: 'asc' } }
             }
           },
           variant: true,
@@ -72,8 +98,7 @@ export async function getOrderById(id: string): Promise<OrderWithItems | null> {
         include: {
           product: {
             include: {
-              images: { orderBy: { sortOrder: 'asc' } },
-              variants: true
+              images: { orderBy: { sortOrder: 'asc' } }
             }
           },
           variant: true,
@@ -86,7 +111,29 @@ export async function getOrderById(id: string): Promise<OrderWithItems | null> {
   });
 }
 
-export async function listSellerOrders(sellerId: string): Promise<OrderWithItems[]> {
+export async function getOrdersByUserId(userId: string): Promise<OrderWithItems[]> {
+  return await prisma.order.findMany({
+    where: { userId },
+    include: {
+      items: {
+        include: {
+          product: {
+            include: {
+              images: { orderBy: { sortOrder: 'asc' } }
+            }
+          },
+          variant: true,
+          seller: true
+        }
+      },
+      shippingAddress: true,
+      pickupLocation: true
+    },
+    orderBy: { createdAt: 'desc' }
+  });
+}
+
+export async function getOrdersBySellerId(sellerId: string): Promise<OrderWithItems[]> {
   return await prisma.order.findMany({
     where: {
       items: {
@@ -100,8 +147,7 @@ export async function listSellerOrders(sellerId: string): Promise<OrderWithItems
         include: {
           product: {
             include: {
-              images: { orderBy: { sortOrder: 'asc' } },
-              variants: true
+              images: { orderBy: { sortOrder: 'asc' } }
             }
           },
           variant: true,
@@ -116,11 +162,26 @@ export async function listSellerOrders(sellerId: string): Promise<OrderWithItems
 }
 
 export async function updateOrderStatus(
-  id: string,
-  status: 'PLACED' | 'CONFIRMED' | 'SHIPPED' | 'COMPLETED' | 'CANCELED'
-): Promise<Order> {
+  id: string, 
+  status: OrderStatus
+): Promise<OrderWithItems | null> {
   return await prisma.order.update({
     where: { id },
-    data: { status }
+    data: { status },
+    include: {
+      items: {
+        include: {
+          product: {
+            include: {
+              images: { orderBy: { sortOrder: 'asc' } }
+            }
+          },
+          variant: true,
+          seller: true
+        }
+      },
+      shippingAddress: true,
+      pickupLocation: true
+    }
   });
 }

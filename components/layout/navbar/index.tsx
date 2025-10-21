@@ -4,6 +4,7 @@ import LogoSquare from 'components/logo-square';
 import { getCollections } from 'lib/data/categories';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import AuthLinks from './auth-links';
 import MobileMenu from './mobile-menu';
 import Search from './search';
 const { SITE_NAME } = process.env;
@@ -47,7 +48,8 @@ export default async function Navbar() {
         <div className="hidden justify-center md:flex md:w-1/3">
           <Search />
         </div>
-        <div className="flex justify-end md:w-1/3">
+        <div className="flex justify-end items-center md:w-1/3 space-x-4">
+          <AuthLinks />
           <Suspense fallback={<OpenCart />}>
             <Cart />
           </Suspense>
